@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web Vulnerability Scanner</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --accent: #00d4ff;
+    --critical: #ff4d4d;
+    --high: #ff9800;
+    --medium: #ffd54f;
+    --low: #4caf50;
+    --info: #90a4ae;
+    --text: #e6e6e6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background: linear-gradient(90deg, #0f1117, #1a1d27);
+    padding: 24px;
+    text-align: center;
+    border-bottom: 2px solid var(--accent);
+  }
+  header h1 {
+    margin: 0;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+  header p { color: #aaa; margin: 6px 0 0; }
+  .container {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 0 20px;
+  }
+  .scan-box {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    gap: 10px;
+    box-shadow: 0 0 20px rgba(0,212,255,0.1);
+  }
+  .scan-box input {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 6px;
+    border: 1px solid #333;
+    background: #0f1117;
+    color: var(--text);
+    font-size: 15px;
+  }
+  .scan-box button {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #0f1117;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 15px;
+    transition: 0.2s;
+  }
+  .scan-box button:hover { background: #00aacc; }
+  .scan-box button:disabled { background: #555; cursor: not-allowed; }
+
+  #status { margin-top: 15px; color: var(--accent); font-style: italic; }
+
+  .summary {
+    display: flex;
+    gap: 12px;
+    margin: 24px 0;
+    flex-wrap: wrap;
+  }
+  .summary .pill {
+    flex: 1;
+    min-width: 100px;
+    background: var(--card);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+  }
+  .summary .pill .num { font-size: 26px; font-weight: bold; }
+  .Critical { color: var(--critical); }
+  .High { color: var(--high); }
+  .Medium { color: var(--medium); }
+  .Low { color: var(--low); }
+  .Info { color: var(--info); }
+
+  .finding {
+    background: var(--card);
+    border-left: 5px solid var(--accent);
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .finding.Critical { border-left-color: var(--critical); }
+  .finding.High { border-left-color: var(--high); }
+  .finding.Medium { border-left-color: var(--medium); }
+  .finding.Low { border-left-color: var(--low); }
+  .finding.Info { border-left-color: var(--info); }
+
+  .finding .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-right: 8px;
+    background: rgba(255,255,255,0.08);
+  }
+  .finding h3 { margin: 6px 0; font-size: 16px; }
+  .finding p { margin: 4px 0; color: #bbb; font-size: 14px; }
+  .finding .cat { font-size: 12px; color: #888; }
+
+  .actions { margin: 20px 0; text-align: right; }
+  .actions a {
+    background: var(--accent);
+    color: #0f1117;
+    padding: 10px 18px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: bold;
+  }
+  .meta { color: #888; font-size: 13px; margin-bottom: 10px; }
+  footer {
+    text-align: center;
+    color: #555;
+    padding: 30px;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛡️ Web Vulnerability Scanner</h1>
+  <p>Quick security checks: headers, SSL/TLS, XSS, SQLi, open redirects, info disclosure & cookies</p>
+</header>
+
+<div class="container">
+  <div class="scan-box">
+    <input type="text" id="target" placeholder="Enter target URL e.g. https://example.com">
+    <button id="scanBtn" onclick="startScan()">Scan</button>
+  </div>
+  <div id="status"></div>
+
+  <div id="results" style="display:none;">
+    <div class="meta" id="meta"></div>
+    <div class="summary" id="summary"></div>
+    <div class="actions" id="actions"></div>
+    <div id="findings"></div>
+  </div>
+</div>
+
+<footer>
+  For authorized security testing only. Always obtain permission before scanning systems you do not own.
+</footer>
+
+<script>
+async function startScan() {
+  const target = document.getElementById('target').value.trim();
+  if (!target) { alert('Please enter a target URL'); return; }
+
+  const btn = document.getElementById('scanBtn');
+  const status = document.getElementById('status');
+  const results = document.getElementById('results');
+
+  btn.disabled = true;
+  results.style.display = 'none';
+  status.textContent = 'Scanning... this may take up to a minute depending on the target.';
+
+  try {
+    const resp = await fetch('/scan', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({target})
+    });
+    const data = await resp.json();
+    if (data.error) {
+      status.textContent = 'Error: ' + data.error;
+      btn.disabled = false;
+      return;
+    }
+    renderResults(data);
+    status.textContent = 'Scan complete.';
+  } catch (e) {
+    status.textContent = 'Error: ' + e.message;
+  }
+  btn.disabled = false;
+}
+
+function renderResults(data) {
+  document.getElementById('meta').textContent =
+    `Target: ${data.target}  |  Scanned: ${data.scanned_at}  |  Total findings: ${data.total}`;
+
+  const summaryEl = document.getElementById('summary');
+  summaryEl.innerHTML = '';
+  for (const [sev, count] of Object.entries(data.summary)) {
+    summaryEl.innerHTML += `
+      <div class="pill">
+        <div class="num ${sev}">${count}</div>
+        <div>${sev}</div>
+      </div>`;
+  }
+
+  document.getElementById('actions').innerHTML =
+    `<a href="/download/${data.pdf}" target="_blank">⬇ Download PDF Report</a>`;
+
+  const findingsEl = document.getElementById('findings');
+  findingsEl.innerHTML = '';
+  if (data.findings.length === 0) {
+    findingsEl.innerHTML = '<p>✅ No issues detected.</p>';
+  } else {
+    data.findings.forEach(f => {
+      findingsEl.innerHTML += `
+        <div class="finding ${f.severity}">
+          <span class="badge ${f.severity}">${f.severity}</span>
+          <span class="cat">${f.category}</span>
+          <h3>${f.title}</h3>
+          <p>${f.detail}</p>
+        </div>`;
+    });
+  }
+
+  document.getElementById('results').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
